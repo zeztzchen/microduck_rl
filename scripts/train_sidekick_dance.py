@@ -34,6 +34,8 @@ TASK_SETTINGS = {
     "Mjlab-SideKickReference-Flat-Backlash-MicroDuck-HD1910-Feetech": ("sidekick_reference_v2_hd1910_feetech", 8000),
     "Mjlab-SideKickReference-Flat-MicroDuck-HD1910-Luwu": ("sidekick_reference_v2_hd1910_luwu", 8000),
     "Mjlab-SideKickReference-Flat-Backlash-MicroDuck-HD1910-Luwu": ("sidekick_reference_v2_hd1910_luwu", 8000),
+    "Mjlab-SideKickV3-Flat-MicroDuck-HD1910-Feetech": ("sidekick_reference_v3_hd1910_feetech", 8000),
+    "Mjlab-SideKickV3-Flat-Backlash-MicroDuck-HD1910-Feetech": ("sidekick_reference_v3_hd1910_feetech", 8000),
 }
 
 

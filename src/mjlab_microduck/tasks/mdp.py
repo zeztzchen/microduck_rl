@@ -7920,6 +7920,50 @@ def sidekick_reference_head_pitch_bias(
     return out if stand_height is None else out * sidekick_dance_balance(env, stand_height)
 
 
+def sidekick_reference_head_sway_amp(
+    env, asset_cfg: SceneEntityCfg, std: float = 0.30, stand_height: float | None = None,
+) -> torch.Tensor:
+    """Damp the head's side-to-side sway AMPLITUDE (yaw/roll), not its pitch.
+
+    v2 fixed the forward droop (neck_pitch/head_pitch) but left head_yaw and
+    head_roll unscored, so the 38%-of-mass head swung far and fast with the
+    kick cycle. This is the amplitude half: a per-joint HOME Gaussian on the
+    observed encoder view, wide enough (std 0.30 rad ≈ 17°) that the ±10°
+    lateral motion a single-support kick actually needs stays cheap, while a
+    30°+ swing is priced. Balance-gated, so when the trunk is low/tilted the
+    tax vanishes and the head stays free for a recovery correction.
+    """
+    error = joint_pos_rel_backlash(env, biased=True, asset_cfg=asset_cfg)
+    score = torch.exp(-(error / std).square()).mean(dim=-1)
+    return score if stand_height is None else score * sidekick_dance_balance(env, stand_height)
+
+
+def sidekick_reference_head_sway_speed(
+    env, asset_cfg: SceneEntityCfg, stand_height: float | None = None,
+) -> torch.Tensor:
+    """Damp the head's yaw/roll swing SPEED: mean(qdot²), a cost (>= 0).
+
+    Companion to the amplitude term: a wide Gaussian still lets a fast swing
+    through as long as it returns, so the speed is priced separately. Squared
+    velocity keeps a useful gradient at high speeds while staying gentle on
+    the small corrections balance needs. Measured through backlash and
+    balance-gated like the other head terms.
+    """
+    vel = joint_vel_rel_backlash(env, asset_cfg=asset_cfg)
+    cost = vel.square().mean(dim=-1)
+    return cost if stand_height is None else cost * sidekick_dance_balance(env, stand_height)
+
+
+def sidekick_reference_head_sway_metric(
+    env, asset_cfg: SceneEntityCfg, kind: str = "deg",
+) -> torch.Tensor:
+    """Unweighted diagnostics: mean |yaw,roll| (deg) or mean |qdot| (rad/s)."""
+    if kind == "rate":
+        return joint_vel_rel_backlash(env, asset_cfg=asset_cfg).abs().mean(dim=-1)
+    error = joint_pos_rel_backlash(env, biased=True, asset_cfg=asset_cfg)
+    return torch.rad2deg(error.abs().mean(dim=-1))
+
+
 def sidekick_reference_targets(command: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     """[left, right] lift/extension envelopes, from the actor's visible clock.
 
