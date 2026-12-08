@@ -7964,6 +7964,33 @@ def sidekick_reference_head_sway_metric(
     return torch.rad2deg(error.abs().mean(dim=-1))
 
 
+def sidekick_reference_head_yaw_dance(
+    env, asset_cfg: SceneEntityCfg, amplitude: float = 0.65, std: float = 0.30,
+    stand_height: float | None = None,
+) -> torch.Tensor:
+    """Track a slow phase-driven head yaw: 0 → +A → 0 → -A over two kicks.
+
+    v3's amplitude/speed taxes made the head nearly motionless — damping the
+    38%-of-mass head also removed any dance character. v4 instead DRIVES the
+    motion from the same actor-visible dance clock as the feet, at half
+    frequency: ``theta = atan2(sin, cos)``, target ``A * sin(theta / 2)``. One
+    full left-right sway takes 2.4 s (two kicks) and peaks at ~0.85 rad/s for
+    A = 0.65 rad (~37°), so the head turns visibly without the fast
+    half-cycle flick. Balance-gated, so recovery corrections stay free.
+    """
+    command = env.command_manager.get_command("twist")
+    cosine, sine = command[:, 0], command[:, 1]
+    active = (cosine.square() + sine.square()) > 0.5
+    theta = torch.atan2(sine, cosine)
+    target = amplitude * torch.sin(theta * 0.5) * active
+    error = (
+        joint_pos_rel_backlash(env, biased=True, asset_cfg=asset_cfg)
+        - target.unsqueeze(-1)
+    )
+    score = torch.exp(-(error / std).square()).mean(dim=-1)
+    return score if stand_height is None else score * sidekick_dance_balance(env, stand_height)
+
+
 def sidekick_reference_targets(command: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     """[left, right] lift/extension envelopes, from the actor's visible clock.
 
