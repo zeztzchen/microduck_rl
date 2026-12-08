@@ -47,11 +47,55 @@ BAM_MAX_CURRENT = None            # training runs WITHOUT the firmware current l
 BAM_STIFF_SOLREF_FRICTION = (-5.0e4, -2.0e2)
 BAM_STIFF_SOLIMP_FRICTION = (0.99, 0.9999, 0.001, 0.5, 2.0)
 
+# Feetech HD-1910 BAM M6 presets (see src/mjlab_microduck/robot/hd1910/README.md).
+HD1910_FEETECH_M6_JSON = "src/mjlab_microduck/robot/hd1910/feetech_hd1910_m6.json"
+HD1910_LUWU_M6_JSON = "src/mjlab_microduck/robot/hd1910/luwu_1910_m6.json"
+BAM_PRESETS = {
+    "xl330": {
+        "motor_name": BAM_MOTOR_NAME,
+        "model": BAM_MODEL,
+        "json_path": None,
+        "kp_fw": BAM_KP_FW,
+        "vin_drop_gain": 0.1,
+    },
+    "hd1910-feetech": {
+        "motor_name": None,
+        "model": None,
+        "json_path": HD1910_FEETECH_M6_JSON,
+        "kp_fw": 5.0,
+        "vin_drop_gain": 0.06,
+    },
+    "hd1910-luwu": {
+        "motor_name": None,
+        "model": None,
+        "json_path": HD1910_LUWU_M6_JSON,
+        "kp_fw": 5.0,
+        "vin_drop_gain": 0.06,
+    },
+}
 
-def load_bam_model(kp_fw: float, vin: float, max_current):
-    """Build the BAM M6 model + XL330 voltage-controlled actuator."""
+
+def _resolve_repo_path(path_str: str) -> Path:
+    path = Path(path_str)
+    if path.exists():
+        return path
+    repo_candidate = Path(__file__).resolve().parents[1] / path
+    return repo_candidate if repo_candidate.exists() else path
+
+
+def load_bam_model(kp_fw: float, vin: float, max_current, *, json_path: str | None = None, preset: str = "xl330"):
+    """Build a BAM M6 model (XL330 default, HD-1910 preset, or custom JSON)."""
     from bam.model import load_model
-    bam_model = load_model(motor_name=BAM_MOTOR_NAME, model=BAM_MODEL)
+
+    if json_path is None:
+        if preset not in BAM_PRESETS:
+            raise ValueError(f"Unknown BAM preset {preset!r}; choose from {tuple(BAM_PRESETS)}")
+        json_path = BAM_PRESETS[preset]["json_path"]
+
+    if json_path is not None:
+        bam_model = load_model(json_file=str(_resolve_repo_path(json_path)))
+    else:
+        bam_model = load_model(motor_name=BAM_MOTOR_NAME, model=BAM_MODEL)
     bam_model.actuator.kp = kp_fw
     bam_model.actuator.vin = vin
     bam_model.actuator.max_current = max_current if (max_current and max_current > 0) else None
@@ -65,9 +109,81 @@ def load_mujoco_with_bam(xml_path: str, bam_model, timestep: float, vin_drop_gai
     position actuators -> torque motors with the voltage-bounded forcerange,
     joint damping/frictionloss zeroed (BAM rewrites them every step), stiff
     friction constraint. Armature is set on the dofs by MujocoController.
+    Also initializes/resets ``q_target_smooth`` for ``STS3215Actuator`` (HD-1910)
+    and supports encoder-through-backlash feedback on ``scene_backlash.xml``.
     Returns (model, data, bam_ctrl, actuator_names).
     """
+    from bam.actuators import STS3215Actuator
     from bam.mujoco import MujocoController
+
+    class _CompatBamMujocoController(MujocoController):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self._is_sts = isinstance(self.model.actuator, STS3215Actuator)
+            bl_qpos, bl_mask = [], []
+            for jid in self.joint_indexes:
+                jname = mujoco.mj_id2name(self.mujoco_model, mujoco.mjtObj.mjOBJ_JOINT, int(jid))
+                bl_id = mujoco.mj_name2id(self.mujoco_model, mujoco.mjtObj.mjOBJ_JOINT, f"passive_{jname}_backlash")
+                if bl_id >= 0:
+                    bl_qpos.append(int(self.mujoco_model.jnt_qposadr[bl_id]))
+                    bl_mask.append(1.0)
+                else:
+                    bl_qpos.append(0)
+                    bl_mask.append(0.0)
+            self._bl_qpos_indexes = np.array(bl_qpos, dtype=int)
+            self._bl_mask = np.array(bl_mask, dtype=np.float64)
+            self._has_backlash = bool(np.any(self._bl_mask > 0.0))
+            if self._is_sts:
+                self.model.actuator.q_target_smooth = self._encoder_q(self.mujoco_data.qpos).copy()
+
+        def _encoder_q(self, qpos):
+            q = qpos[self.qpos_indexes]
+            if self._has_backlash:
+                q = q + qpos[self._bl_qpos_indexes] * self._bl_mask
+            return q
+
+        def reset(self, qpos):
+            super().reset(qpos)
+            if self._is_sts:
+                self.model.actuator.q_target_smooth = self._encoder_q(qpos).copy()
+
+        def update(self):
+            if not self._has_backlash:
+                super().update()
+                return
+            q = self._encoder_q(self.mujoco_data.qpos)
+            dq = self.mujoco_data.qvel[self.dof_indexes]
+            act = self.model.actuator
+            vin_orig = act.vin
+            if self.vin_drop_gain is not None:
+                load = np.sum(np.abs(self._prev_motor_torque))
+                vin_eff = vin_orig - self.vin_drop_gain * load
+                if self.vin_min is not None:
+                    vin_eff = max(vin_eff, self.vin_min)
+                act.vin = vin_eff
+            dt = self.mujoco_data.time - self.last_ts
+            self.last_ts = self.mujoco_data.time
+            control = act.compute_control(self.q_target, q, dq, dt)
+            torque = act.compute_torque(control, True, q, dq)
+            if self.vin_drop_gain is not None:
+                act.vin = vin_orig
+                self._prev_motor_torque = np.atleast_1d(torque).copy()
+            self.mujoco_data.ctrl[self.act_indexes] = torque
+            torque_external = (
+                -self.mujoco_data.qfrc_bias[self.dof_indexes]
+                + self.mujoco_data.qfrc_constraint[self.dof_indexes]
+            )
+            efc_id_repeated = np.repeat([self.mujoco_data.efc_id], len(self.actuator), axis=0)
+            id_repeated = np.repeat([self.joint_indexes], len(self.mujoco_data.efc_id), axis=0).T
+            selector = (efc_id_repeated == id_repeated) * (
+                self.mujoco_data.efc_type == mujoco.mjtConstraint.mjCNSTR_FRICTION_DOF.value
+            )
+            friction_force = np.sum(self.mujoco_data.efc_force * selector, axis=1)
+            torque_external -= friction_force
+            torque_actuator = self.mujoco_data.qfrc_actuator[self.dof_indexes]
+            frictionloss, damping = self.model.compute_frictions(torque_actuator, torque_external, dq)
+            self.mujoco_model.dof_frictionloss[self.dof_indexes] = frictionloss
+            self.mujoco_model.dof_damping[self.dof_indexes] = damping
 
     kt = bam_model.kt.value
     R = bam_model.R.value
@@ -97,12 +213,14 @@ def load_mujoco_with_bam(xml_path: str, bam_model, timestep: float, vin_drop_gai
     model = spec.compile()
     model.opt.timestep = timestep
     data = mujoco.MjData(model)
-    bam_ctrl = MujocoController(bam_model, names, model, data,
-                                vin_drop_gain=vin_drop_gain, vin_min=vin_min)
-    print(f"BAM {BAM_MODEL} actuators on {len(names)} joints: kt={kt:.4f} R={R:.4f} "
-          f"vin={bam_model.actuator.vin:.2f}V kp_fw={bam_model.actuator.kp:.0f} "
+    bam_ctrl = _CompatBamMujocoController(bam_model, names, model, data,
+                                          vin_drop_gain=vin_drop_gain, vin_min=vin_min)
+    act_cls = type(bam_model.actuator).__name__
+    bl_tag = " +backlash_encoder" if bam_ctrl._has_backlash else ""
+    print(f"BAM {bam_model.name} ({act_cls}{bl_tag}) on {len(names)} joints: kt={kt:.4f} R={R:.4f} "
+          f"vin={bam_model.actuator.vin:.2f}V kp_fw={bam_model.actuator.kp:g} "
           f"vin_drop_gain={vin_drop_gain} vin_min={vin_min} "
-          f"max_current={bam_model.actuator.max_current} forcerange=+/-{force_limit:.3f}Nm "
+          f"max_current={getattr(bam_model.actuator, 'max_current', None)} forcerange=+/-{force_limit:.3f}Nm "
           f"armature={bam_model.actuator.get_extra_inertia():.2e}")
     return model, data, bam_ctrl, names
 
@@ -246,8 +364,12 @@ class PolicyInference:
                  kick_left_onnx_path=None, kick_right_onnx_path=None,
                  roulade_onnx_path=None,
                  kick_duration=3.0, roulade_duration=2.0,
-                 dance_onnx_path=None, dance_period=None, dance_metadata_path=None):
-        self.dance_metadata = load_dance_metadata(dance_onnx_path, dance_metadata_path) if dance_onnx_path else None
+                 dance_onnx_path=None, dance_period=None, dance_metadata_path=None,
+                 ignore_dance_metadata=False):
+        self.dance_metadata = (
+            None if (not dance_onnx_path or ignore_dance_metadata)
+            else load_dance_metadata(dance_onnx_path, dance_metadata_path)
+        )
         metadata_period = self.dance_metadata["deployment"]["period_s"] if self.dance_metadata else 1.2
         dance_period = metadata_period if dance_period is None else dance_period
         if not math.isfinite(dance_period) or dance_period <= 0:
@@ -448,6 +570,24 @@ class PolicyInference:
         self.joint_qvel_indices = [
             int(model.jnt_dofadr[model.actuator_trnid[i, 0]]) for i in range(model.nu)
         ]
+        # Encoder-through-backlash observation readout when running scene_backlash.xml
+        # (mirrors tasks/backlash.py: joint_pos_rel_backlash / joint_vel_rel_backlash).
+        bl_qpos, bl_qvel, bl_mask = [], [], []
+        for i in range(model.nu):
+            jname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, int(model.actuator_trnid[i, 0]))
+            bl_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"passive_{jname}_backlash")
+            if bl_id >= 0:
+                bl_qpos.append(int(model.jnt_qposadr[bl_id]))
+                bl_qvel.append(int(model.jnt_dofadr[bl_id]))
+                bl_mask.append(1.0)
+            else:
+                bl_qpos.append(0)
+                bl_qvel.append(0)
+                bl_mask.append(0.0)
+        self.backlash_qpos_indices = bl_qpos
+        self.backlash_qvel_indices = bl_qvel
+        self.backlash_mask = np.array(bl_mask, dtype=np.float32)
+        self.has_backlash = bool(np.any(self.backlash_mask > 0.0))
 
         # Default pose for the policy (flexed legs)
         self.default_pose = DEFAULT_POSE[:self.n_joints]
@@ -867,11 +1007,16 @@ class PolicyInference:
     def get_joint_pos_relative(self):
         """Get joint positions relative to default pose."""
         current_pos = self.data.qpos[self.joint_qpos_indices].copy().astype(np.float32)
+        if self.has_backlash:
+            current_pos += self.data.qpos[self.backlash_qpos_indices].astype(np.float32) * self.backlash_mask
         return current_pos - self.default_pose
 
     def get_joint_vel(self):
         """Get joint velocities."""
-        return self.data.qvel[self.joint_qvel_indices].copy().astype(np.float32)
+        vel = self.data.qvel[self.joint_qvel_indices].copy().astype(np.float32)
+        if self.has_backlash:
+            vel += self.data.qvel[self.backlash_qvel_indices].astype(np.float32) * self.backlash_mask
+        return vel
 
     def get_observations(self):
         """Collect observations matching policy input.
@@ -1416,6 +1561,8 @@ def main():
                         help="Dance cycle in simulation seconds (default: metadata period_s, otherwise 1.2)")
     parser.add_argument("--dance-metadata", type=str, default=None,
                         help="Deployment metadata JSON (default: metadata.json beside the dance ONNX, if present)")
+    parser.add_argument("--ignore-dance-metadata", action="store_true",
+                        help="Skip loading/validating the adjacent dance metadata.json (useful for cross-motor or backlash tests)")
     parser.add_argument("--kick-duration", type=float, default=3.0, help="Seconds a kick policy stays active before handing back to standing/walking (default: 3.0)")
     parser.add_argument("--roulade-duration", type=float, default=2.0, help="Seconds the roulade policy stays active before handing back to standing/walking (default: 2.0, ~the roll itself; the standing/walking policy takes over for the settle)")
     parser.add_argument("--lin-vel-x", type=float, default=0.0, help="Initial linear velocity X command (m/s)")
@@ -1436,14 +1583,20 @@ def main():
     parser.add_argument("--no-bam", action="store_true",
                         help="Use the XML MuJoCo position actuators instead of the BAM M6 "
                              "voltage/friction model the policies are trained against.")
+    parser.add_argument("--bam-preset", choices=tuple(BAM_PRESETS), default="xl330",
+                        help="BAM actuator parameter preset: xl330 (default, kp_fw=200), "
+                             "hd1910-feetech (Feetech official ftservo-bam m6, kp_fw=5), or "
+                             "hd1910-luwu (LuwuDynamics 1910_m6, kp_fw=5).")
+    parser.add_argument("--bam-json", type=str, default=None,
+                        help="Custom BAM M6 JSON file path (overrides --bam-preset's model file).")
     parser.add_argument("--vin", type=float, default=7.4,
                         help="BAM battery voltage [V]. Training samples per-env in "
                              f"{BAM_VIN_RANGE}; 7.4 = nominal 2S LiPo.")
-    parser.add_argument("--vin-drop-gain", type=float, default=0.1,
+    parser.add_argument("--vin-drop-gain", type=float, default=None,
                         help="BAM load-dependent voltage sag gain [V/Nm], V = vin - gain*sum|tau|. "
-                             f"Training samples per-env in {BAM_VIN_DROP_GAIN_RANGE}. 0 disables.")
-    parser.add_argument("--kp-fw", type=float, default=BAM_KP_FW,
-                        help="BAM firmware P-gain (training uses %(default)s).")
+                             "Defaults to preset value (0.1 for xl330, 0.06 for hd1910). 0 disables.")
+    parser.add_argument("--kp-fw", type=float, default=None,
+                        help="BAM firmware P-gain (defaults to preset value: 200 for xl330, 5 for hd1910).")
     parser.add_argument("--current-limit", type=float, default=0.0,
                         help="XL330 firmware current limit [A]. With BAM this is the duty-cycle "
                              "limiter of the voltage model (as bam models it); with --no-bam the "
@@ -1467,6 +1620,12 @@ def main():
                              "true trunk pose every second and at exit. Drives the robot around to "
                              "compare drift; combine with --odom-anchor-points to see each anchor.")
     args = parser.parse_args()
+
+    preset_cfg = BAM_PRESETS[args.bam_preset]
+    if args.kp_fw is None:
+        args.kp_fw = preset_cfg["kp_fw"]
+    if args.vin_drop_gain is None:
+        args.vin_drop_gain = preset_cfg["vin_drop_gain"]
 
     if args.dance_period is not None and (not math.isfinite(args.dance_period) or args.dance_period <= 0):
         parser.error("--dance-period must be finite and greater than zero")
@@ -1537,11 +1696,14 @@ def main():
     print(f"Loading MuJoCo model from: {xml_path}")
     bam_ctrl = None
     if not args.no_bam:
-        # Same actuator the policies are trained against in warp (BAM M6 XL330,
+        # Same actuator the policies are trained against in warp (BAM M6,
         # voltage control + load-dependent friction budget), driven on CPU by
         # bam.mujoco.MujocoController. Voltage DR collapses to fixed --vin /
         # --vin-drop-gain (training samples them per env).
-        bam_model = load_bam_model(args.kp_fw, args.vin, args.current_limit)
+        bam_model = load_bam_model(
+            args.kp_fw, args.vin, args.current_limit,
+            json_path=args.bam_json, preset=args.bam_preset,
+        )
         vin_drop_gain = args.vin_drop_gain if args.vin_drop_gain > 0 else None
         model, data, bam_ctrl, _bam_names = load_mujoco_with_bam(
             xml_path, bam_model, 0.005, vin_drop_gain, BAM_VIN_MIN)
@@ -1610,6 +1772,7 @@ def main():
         dance_onnx_path=args.dance,
         dance_period=args.dance_period,
         dance_metadata_path=args.dance_metadata,
+        ignore_dance_metadata=args.ignore_dance_metadata,
     )
     if policy.dance_metadata:
         expected_scene = policy.dance_metadata["deployment"].get("scene")

@@ -81,6 +81,8 @@ from .microduck_sidekick_dance_env_cfg import (
 )
 from .microduck_sidekick_reference_env_cfg import (
     make_microduck_sidekick_reference_env_cfg,
+    MicroduckSideKickReferenceHD1910FeetechRlCfg,
+    MicroduckSideKickReferenceHD1910LuwuRlCfg,
     MicroduckSideKickReferenceRlCfg,
 )
 from .backlash import make_backlash_variant
@@ -265,9 +267,34 @@ register_mjlab_task(
 from mjlab_microduck.robot.microduck_constants import (
     MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG,
     MICRODUCK_BACKLASH_ROBOT_CFG,
+    MICRODUCK_HD1910_FEETECH_BACKLASH_ROBOT_CFG,
+    MICRODUCK_HD1910_FEETECH_STANDUP_ROBOT_CFG,
+    MICRODUCK_HD1910_LUWU_BACKLASH_ROBOT_CFG,
+    MICRODUCK_HD1910_LUWU_STANDUP_ROBOT_CFG,
     MICRODUCK_ROLLERS_BACKLASH_ROBOT_CFG,
     MICRODUCK_WALK_BACKLASH_ROBOT_CFG,
 )
+
+# HD-1910 SideKickReference tasks (Feetech official & LuwuDynamics M6 parameters)
+for _task_id, _robot_cfg, _rl_cfg in (
+    (
+        "Mjlab-SideKickReference-Flat-MicroDuck-HD1910-Feetech",
+        MICRODUCK_HD1910_FEETECH_STANDUP_ROBOT_CFG,
+        MicroduckSideKickReferenceHD1910FeetechRlCfg,
+    ),
+    (
+        "Mjlab-SideKickReference-Flat-MicroDuck-HD1910-Luwu",
+        MICRODUCK_HD1910_LUWU_STANDUP_ROBOT_CFG,
+        MicroduckSideKickReferenceHD1910LuwuRlCfg,
+    ),
+):
+    register_mjlab_task(
+        task_id=_task_id,
+        env_cfg=make_microduck_sidekick_reference_env_cfg(robot_cfg=_robot_cfg),
+        play_env_cfg=make_microduck_sidekick_reference_env_cfg(play=True, robot_cfg=_robot_cfg),
+        rl_cfg=_rl_cfg,
+        runner_cls=MicroduckOnPolicyRunner,
+    )
 
 # (task_id, make_fn, make_kwargs, rl_cfg, backlash robot cfg). Task ids mirror
 # the base ids with "-Backlash" inserted. Walk-model tasks get the walk
@@ -279,6 +306,8 @@ _BL_ROLLERS = MICRODUCK_ROLLERS_BACKLASH_ROBOT_CFG
 _BL_ALLCOLLISIONS = MICRODUCK_ALLCOLLISIONS_BACKLASH_ROBOT_CFG
 _BACKLASH_TASKS = (
     ("Mjlab-SideKickReference-Flat-Backlash-MicroDuck", make_microduck_sidekick_reference_env_cfg, {}, MicroduckSideKickReferenceRlCfg, _BL_GROUNDCONTACT),
+    ("Mjlab-SideKickReference-Flat-Backlash-MicroDuck-HD1910-Feetech", make_microduck_sidekick_reference_env_cfg, {}, MicroduckSideKickReferenceHD1910FeetechRlCfg, MICRODUCK_HD1910_FEETECH_BACKLASH_ROBOT_CFG),
+    ("Mjlab-SideKickReference-Flat-Backlash-MicroDuck-HD1910-Luwu", make_microduck_sidekick_reference_env_cfg, {}, MicroduckSideKickReferenceHD1910LuwuRlCfg, MICRODUCK_HD1910_LUWU_BACKLASH_ROBOT_CFG),
     ("Mjlab-SideKickDance-Flat-Backlash-MicroDuck", make_microduck_sidekick_dance_env_cfg, {}, MicroduckSideKickDanceRlCfg, _BL_GROUNDCONTACT),
     ("Mjlab-Velocity-Flat-Backlash-MicroDuck", make_microduck_velocity_env_cfg, {}, MicroduckRlCfg, _BL_WALK),
     ("Mjlab-Velocity-Rough-Backlash-MicroDuck", make_microduck_velocity_env_cfg, {"rough": True}, MicroduckRlCfg, _BL_WALK),

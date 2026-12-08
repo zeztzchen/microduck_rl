@@ -16,7 +16,7 @@ import mujoco
 import numpy as np
 
 from infer_policy import (
-    BAM_KP_FW, BAM_VIN_MIN, MICRODUCK_XML, PolicyInference,
+    BAM_KP_FW, BAM_PRESETS, BAM_VIN_MIN, MICRODUCK_XML, PolicyInference,
     load_bam_model, load_mujoco_with_bam,
 )
 
@@ -29,12 +29,27 @@ def sole_vertices(model, geom_id):
 
 def evaluate(args):
     rng = np.random.default_rng(args.seed)
+    preset = getattr(args, "bam_preset", "xl330")
+    bam_json = getattr(args, "bam_json", None)
+    preset_cfg = BAM_PRESETS[preset]
+    kp_fw = preset_cfg["kp_fw"] if getattr(args, "kp_fw", None) is None else args.kp_fw
+    vin = getattr(args, "vin", 7.4)
+    vin_drop_gain = preset_cfg["vin_drop_gain"] if getattr(args, "vin_drop_gain", None) is None else args.vin_drop_gain
+    scene = getattr(args, "scene", None) or MICRODUCK_XML
+    delay = getattr(args, "delay", 0)
+    ignore_meta = bool(getattr(args, "ignore_dance_metadata", False)) or preset != "xl330" or bam_json is not None or scene != MICRODUCK_XML
     model, data, controller, _ = load_mujoco_with_bam(
-        MICRODUCK_XML, load_bam_model(BAM_KP_FW, 7.4, None), .005, .1, BAM_VIN_MIN,
+        scene,
+        load_bam_model(kp_fw, vin, None, json_path=bam_json, preset=preset),
+        .005,
+        vin_drop_gain if vin_drop_gain > 0 else None,
+        BAM_VIN_MIN,
     )
     policy = PolicyInference(
         model, data, dance_onnx_path=str(args.onnx_file), bam_ctrl=controller,
+        delay_min_lag=delay, delay_max_lag=delay,
         new_cmd_obs=True, use_projected_gravity=True,
+        ignore_dance_metadata=ignore_meta,
     )
     feet = [model.geom(f"{side}_foot_collision").id for side in ("left", "right")]
     sites = [model.site(f"{side}_foot").id for side in ("left", "right")]
@@ -129,6 +144,8 @@ def evaluate(args):
         trials.append(report)
     return {"onnx": str(args.onnx_file.resolve()), "seconds_per_trial": args.seconds,
             "burn_in_s": args.burn_in, "seed": args.seed, "idle": args.idle,
+            "bam_preset": preset, "bam_json": bam_json, "kp_fw": kp_fw, "vin": vin,
+            "scene": scene, "delay": delay,
             "gravity_observation": "projected_gravity", "trials": trials,
             "note": "Sole clearance uses the lowest collision-mesh vertex; rates are sample fractions. Slip is horizontal contact-point speed, averaged over grounded samples on the static plane. No rendering or domain randomization."}
 
@@ -141,6 +158,14 @@ def main():
     parser.add_argument("--burn-in", type=float, default=1.)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--idle", action="store_true")
+    parser.add_argument("--bam-preset", choices=tuple(BAM_PRESETS), default="xl330")
+    parser.add_argument("--bam-json", type=str, default=None)
+    parser.add_argument("--kp-fw", type=float, default=None)
+    parser.add_argument("--vin", type=float, default=7.4)
+    parser.add_argument("--vin-drop-gain", type=float, default=None)
+    parser.add_argument("--scene", type=str, default=None)
+    parser.add_argument("--delay", type=int, default=0)
+    parser.add_argument("--ignore-dance-metadata", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.trials < 1 or not 0 <= args.burn_in < args.seconds:

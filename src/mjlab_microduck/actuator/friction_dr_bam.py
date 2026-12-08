@@ -21,18 +21,52 @@ import dataclasses
 from dataclasses import dataclass
 
 import torch
+from bam.actuators import STS3215Actuator
 from bam.mjlab import BamActuator, BamActuatorCfg
 from mjlab.actuator.actuator import ActuatorCmd
 
 
 class FrictionDRBamActuator(BamActuator):
-    """BamActuator + per-env friction_scale on the BAM friction budget."""
+    """BamActuator + per-env friction_scale on the BAM friction budget.
+
+    Also initializes and resets ``q_target_smooth`` for ``STS3215Actuator``
+    (used by Feetech HD-1910 M6 models): upstream BAM only creates
+    ``q_target_smooth`` in ``load_log()``, which mjlab does not call.
+    """
 
     def initialize(self, mj_model, model, data, device) -> None:
         super().initialize(mj_model, model, data, device)
         # kp_scale is (num_envs, 1); mirror it for a per-env friction multiplier.
         self.friction_scale = torch.ones_like(self.kp_scale)
         self.default_friction_scale = self.friction_scale.clone()
+        act = self._bam_model.actuator
+        if isinstance(act, STS3215Actuator):
+            num_envs = data.nworld
+            num_joints = len(self._dof_ids)
+            act.q_target_smooth = torch.zeros(
+                num_envs, num_joints, dtype=torch.float32, device=device
+            )
+            self._smooth_needs_init = torch.ones(
+                num_envs, dtype=torch.bool, device=device
+            )
+        else:
+            self._smooth_needs_init = None
+
+    def reset(self, env_ids: torch.Tensor | slice | None = None) -> None:
+        super().reset(env_ids)
+        if self._smooth_needs_init is not None:
+            if env_ids is None:
+                self._smooth_needs_init.fill_(True)
+            else:
+                self._smooth_needs_init[env_ids] = True
+
+    def compute(self, cmd: ActuatorCmd) -> torch.Tensor:
+        if self._smooth_needs_init is not None and bool(self._smooth_needs_init.any()):
+            act = self._bam_model.actuator
+            mask = self._smooth_needs_init
+            act.q_target_smooth[mask] = cmd.pos[mask]
+            mask.zero_()
+        return super().compute(cmd)
 
     def _compute_friction_budget(
         self,

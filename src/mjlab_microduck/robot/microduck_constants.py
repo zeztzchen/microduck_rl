@@ -12,6 +12,10 @@ from mjlab.utils.spec_config import CollisionCfg
 
 
 _ROBOT_DIR: Path = Path(os.path.dirname(__file__)) / "microduck"
+_HD1910_DIR: Path = Path(os.path.dirname(__file__)) / "hd1910"
+
+HD1910_FEETECH_M6_JSON: Path = _HD1910_DIR / "feetech_hd1910_m6.json"
+HD1910_LUWU_M6_JSON: Path = _HD1910_DIR / "luwu_1910_m6.json"
 
 MICRODUCK_WALK_XML: Path = _ROBOT_DIR / "robot_walk.xml"
 # Ground-contact model (formerly "allcollisions"): curated collision set for
@@ -44,6 +48,8 @@ assert MICRODUCK_GROUNDCONTACT_BACKLASH_XML.exists(), f"XML not found: {MICRODUC
 assert MICRODUCK_WALK_BACKLASH_XML.exists(), f"XML not found: {MICRODUCK_WALK_BACKLASH_XML}"
 assert MICRODUCK_GROUNDCONTACT_ROLLERS_BACKLASH_XML.exists(), f"XML not found: {MICRODUCK_GROUNDCONTACT_ROLLERS_BACKLASH_XML}"
 assert MICRODUCK_ALLCOLLISIONS_BACKLASH_XML.exists(), f"XML not found: {MICRODUCK_ALLCOLLISIONS_BACKLASH_XML}"
+assert HD1910_FEETECH_M6_JSON.exists(), f"HD1910 JSON not found: {HD1910_FEETECH_M6_JSON}"
+assert HD1910_LUWU_M6_JSON.exists(), f"HD1910 JSON not found: {HD1910_LUWU_M6_JSON}"
 
 
 def get_walk_spec() -> mujoco.MjSpec:
@@ -181,6 +187,32 @@ actuators = FrictionDRBamActuatorCfg(**_BAM_ACTUATOR_KWARGS)
 # excludes the passive_* backlash joints from actuation.
 backlash_actuators = BacklashEncoderBamActuatorCfg(**_BAM_ACTUATOR_KWARGS)
 
+# -- Feetech HD-1910 BAM M6 actuators (P=5, no D, 7.4V 2S LiPo) --
+# Two public Apache-2.0 parameter sets (see robot/hd1910/README.md):
+#   - Feetech official (ftservo/ftservo-bam, adapted for Rhoban BAM sts3215)
+#   - LuwuDynamics (xgoduck_rl 1910_m6.json, aligned with microduck68 cyber_m6)
+_HD1910_COMMON_KWARGS = dict(
+    target_names_expr=(r"^(?!passive_).*",),
+    kp_fw=5.0,
+    vin_range=(6.5, 8.0),
+    vin_drop_gain_range=(0.0, 0.12),
+    vin_min=6.0,
+    delay_min_lag=3,
+    delay_max_lag=6,
+)
+_HD1910_FEETECH_ACTUATOR_KWARGS = dict(
+    json_path=str(HD1910_FEETECH_M6_JSON),
+    **_HD1910_COMMON_KWARGS,
+)
+_HD1910_LUWU_ACTUATOR_KWARGS = dict(
+    json_path=str(HD1910_LUWU_M6_JSON),
+    **_HD1910_COMMON_KWARGS,
+)
+hd1910_feetech_actuators = FrictionDRBamActuatorCfg(**_HD1910_FEETECH_ACTUATOR_KWARGS)
+hd1910_feetech_backlash_actuators = BacklashEncoderBamActuatorCfg(**_HD1910_FEETECH_ACTUATOR_KWARGS)
+hd1910_luwu_actuators = FrictionDRBamActuatorCfg(**_HD1910_LUWU_ACTUATOR_KWARGS)
+hd1910_luwu_backlash_actuators = BacklashEncoderBamActuatorCfg(**_HD1910_LUWU_ACTUATOR_KWARGS)
+
 # -- BAM M4 actuator
 # actuators = DelayedActuatorCfg(
     # delay_min_lag=0,
@@ -313,6 +345,47 @@ MICRODUCK_WALK_ROLLERS_ROBOT_CFG = EntityCfg(
     collisions=(),  # roller wheel collision geoms have no explicit names; XML defaults apply
     articulation=EntityArticulationInfoCfg(
         actuators=(actuators,),
+        soft_joint_pos_limit_factor=0.9,
+    ),
+)
+
+# HD-1910 groundcontact & backlash robot variants (Feetech official + LuwuDynamics).
+MICRODUCK_HD1910_FEETECH_STANDUP_ROBOT_CFG = EntityCfg(
+    spec_fn=get_standup_spec,
+    init_state=HOME_FRAME,
+    collisions=(FULL_COLLISION,),
+    articulation=EntityArticulationInfoCfg(
+        actuators=(hd1910_feetech_actuators,),
+        soft_joint_pos_limit_factor=0.9,
+    ),
+)
+
+MICRODUCK_HD1910_FEETECH_BACKLASH_ROBOT_CFG = EntityCfg(
+    spec_fn=get_backlash_spec,
+    init_state=BACKLASH_HOME_FRAME,
+    collisions=(FULL_COLLISION,),
+    articulation=EntityArticulationInfoCfg(
+        actuators=(hd1910_feetech_backlash_actuators,),
+        soft_joint_pos_limit_factor=0.9,
+    ),
+)
+
+MICRODUCK_HD1910_LUWU_STANDUP_ROBOT_CFG = EntityCfg(
+    spec_fn=get_standup_spec,
+    init_state=HOME_FRAME,
+    collisions=(FULL_COLLISION,),
+    articulation=EntityArticulationInfoCfg(
+        actuators=(hd1910_luwu_actuators,),
+        soft_joint_pos_limit_factor=0.9,
+    ),
+)
+
+MICRODUCK_HD1910_LUWU_BACKLASH_ROBOT_CFG = EntityCfg(
+    spec_fn=get_backlash_spec,
+    init_state=BACKLASH_HOME_FRAME,
+    collisions=(FULL_COLLISION,),
+    articulation=EntityArticulationInfoCfg(
+        actuators=(hd1910_luwu_backlash_actuators,),
         soft_joint_pos_limit_factor=0.9,
     ),
 )

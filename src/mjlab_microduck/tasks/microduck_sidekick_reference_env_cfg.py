@@ -45,11 +45,17 @@ ENABLE_VELOCITY_PUSHES = False  # Reintroduce only after clean single support.
 ENABLE_SYMMETRY = False
 
 
-def make_microduck_sidekick_reference_env_cfg(play: bool = False, rough: bool = False):
+def make_microduck_sidekick_reference_env_cfg(
+    play: bool = False,
+    rough: bool = False,
+    robot_cfg=None,
+):
     if rough:
         raise ValueError("SideKickReference supports flat terrain only")
     cfg = deepcopy(make_microduck_velocity_env_cfg(play=play, rough=False))
-    cfg.scene.entities["robot"] = deepcopy(MICRODUCK_STANDUP_ROBOT_CFG)
+    cfg.scene.entities["robot"] = deepcopy(
+        MICRODUCK_STANDUP_ROBOT_CFG if robot_cfg is None else robot_cfg
+    )
     cfg.sim.nconmax = 100
     cfg.episode_length_s = EPISODE_LENGTH_S
     support_sensors = tuple(
@@ -191,3 +197,11 @@ MicroduckSideKickReferenceRlCfg.max_iterations = 8000
 MicroduckSideKickReferenceRlCfg.save_interval = 250
 MicroduckSideKickReferenceRlCfg.logger = "tensorboard"
 MicroduckSideKickReferenceRlCfg.algorithm.symmetry_cfg = None
+
+MicroduckSideKickReferenceHD1910FeetechRlCfg = deepcopy(MicroduckSideKickReferenceRlCfg)
+MicroduckSideKickReferenceHD1910FeetechRlCfg.experiment_name = f"{EXPERIMENT_NAME}_hd1910_feetech"
+MicroduckSideKickReferenceHD1910FeetechRlCfg.run_name = f"{EXPERIMENT_NAME}_hd1910_feetech"
+
+MicroduckSideKickReferenceHD1910LuwuRlCfg = deepcopy(MicroduckSideKickReferenceRlCfg)
+MicroduckSideKickReferenceHD1910LuwuRlCfg.experiment_name = f"{EXPERIMENT_NAME}_hd1910_luwu"
+MicroduckSideKickReferenceHD1910LuwuRlCfg.run_name = f"{EXPERIMENT_NAME}_hd1910_luwu"

@@ -30,6 +30,10 @@ REFERENCE_TASK = "Mjlab-SideKickReference-Flat-MicroDuck"
 TASK_SETTINGS = {
     TASK: (EXPERIMENT, 4000),
     REFERENCE_TASK: ("sidekick_reference_v2", 8000),
+    "Mjlab-SideKickReference-Flat-MicroDuck-HD1910-Feetech": ("sidekick_reference_v2_hd1910_feetech", 8000),
+    "Mjlab-SideKickReference-Flat-Backlash-MicroDuck-HD1910-Feetech": ("sidekick_reference_v2_hd1910_feetech", 8000),
+    "Mjlab-SideKickReference-Flat-MicroDuck-HD1910-Luwu": ("sidekick_reference_v2_hd1910_luwu", 8000),
+    "Mjlab-SideKickReference-Flat-Backlash-MicroDuck-HD1910-Luwu": ("sidekick_reference_v2_hd1910_luwu", 8000),
 }
 
 
