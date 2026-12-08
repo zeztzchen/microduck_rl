@@ -65,7 +65,19 @@ class ReferenceCfgTests(unittest.TestCase):
         self.assertNotIn("push_robot", cfg.events)
         self.assertIn("dance/airborne_kick", cfg.metrics)
         self.assertIn("dance/kick_window", cfg.metrics)
-        self.assertEqual(set(cfg.curriculum), {"action_rate_weight"})
+        self.assertEqual(set(cfg.curriculum), {"action_rate_weight", "head_pitch_bias_weight"})
+        hold = cfg.rewards["head_pitch_hold"]
+        self.assertIs(hold.func, mdp.sidekick_reference_head_pitch)
+        self.assertGreater(hold.weight, 0)
+        self.assertEqual(hold.params["asset_cfg"].joint_names, (r"^(neck_pitch|head_pitch)$",))
+        bias = cfg.rewards["head_pitch_bias"]
+        self.assertIs(bias.func, mdp.sidekick_reference_head_pitch_bias)
+        self.assertEqual(bias.weight, 0.)
+        self.assertEqual(
+            [s["weight"] for s in cfg.curriculum["head_pitch_bias_weight"].params["weight_stages"]],
+            [0., 1., 2.],
+        )
+        self.assertNotIn("pose_stand_neck", cfg.rewards)
         self.assertEqual(cfg.curriculum["action_rate_weight"].params["weight_stages"], [
             {"step": 0, "weight": 0.}, {"step": 24000, "weight": -.1},
             {"step": 48000, "weight": -.3}, {"step": 72000, "weight": -.5},
@@ -280,7 +292,45 @@ class ReferenceRewardTests(unittest.TestCase):
         torch.testing.assert_close(self.track(env, feet), torch.ones(3), atol=1e-5, rtol=1e-5)
 
 
-class ReferenceLauncherTests(unittest.TestCase):
+    def head_env(self):
+        names = ["neck_pitch", "head_pitch", "head_yaw", "head_roll"]
+        raw = torch.zeros(2, 4)
+        asset = SimpleNamespace(joint_names=names, data=SimpleNamespace(
+            joint_pos=raw, joint_pos_biased=raw.clone(),
+            default_joint_pos=torch.zeros_like(raw),
+        ))
+        env = SimpleNamespace(scene={"robot": asset},
+                              episode_length_buf=torch.full((2,), 10, dtype=torch.long),
+                              step_dt=0.02)
+        return env, SimpleNamespace(name="robot", joint_ids=[0, 1])
+
+    def test_head_pitch_gaussian_scores_pitch_and_leaves_sway_free(self):
+        env, pitch = self.head_env()
+        torch.testing.assert_close(mdp.sidekick_reference_head_pitch(env, pitch), torch.ones(2))
+        data = env.scene["robot"].data
+        data.joint_pos_biased[0, :2] = .5  # neck + head pitch droop
+        self.assertLess(mdp.sidekick_reference_head_pitch(env, pitch)[0].item(), .01)
+        self.assertEqual(mdp.sidekick_reference_head_pitch(env, pitch)[1].item(), 1.)
+        # Yaw/roll are deliberately unconstrained: swinging must not cost.
+        data.joint_pos_biased[0, :2] = 0.
+        data.joint_pos_biased[0, 2] = 1.2
+        data.joint_pos_biased[0, 3] = .3
+        torch.testing.assert_close(mdp.sidekick_reference_head_pitch(env, pitch), torch.ones(2))
+
+    def test_head_pitch_bias_prices_sustained_droop_and_resets(self):
+        env, pitch = self.head_env()
+        self.assertEqual(mdp.sidekick_reference_head_pitch_bias(env, pitch).count_nonzero(), 0)
+        env.scene["robot"].data.joint_pos_biased[:, 0] = .2
+        first = mdp.sidekick_reference_head_pitch_bias(env, pitch).clone()
+        for _ in range(49):
+            out = mdp.sidekick_reference_head_pitch_bias(env, pitch)
+        self.assertLess(out.max().item(), first.max().item())
+        self.assertLess(out.max().item(), -.05)
+        env.episode_length_buf[:] = 1  # fresh episode drops the accumulated bias
+        env.scene["robot"].data.joint_pos_biased[:, 0] = 0.
+        self.assertEqual(mdp.sidekick_reference_head_pitch_bias(env, pitch).count_nonzero(), 0)
+
+
     @classmethod
     def setUpClass(cls):
         spec = importlib.util.spec_from_file_location("reference_launcher", ROOT / "scripts/train_sidekick_dance.py")

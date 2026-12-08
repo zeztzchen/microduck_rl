@@ -8,6 +8,14 @@ on phase-correct contact, and keeps hip yaw as a secondary style objective.
 The 61D clock/action contract and BAM physics stay compatible with v1 ONNX.
 New runs use sidekick_reference_v2; old checkpoints/artifacts are preserved.
 This revised objective still needs training and behavioral validation.
+
+2026-12 head fix: model_5750 danced with the whole head pitched forward —
+the 4-joint HOME Gaussian (std 0.3, weight 0.3) was too flat to hold a neck
+carrying 38% of the robot's mass. The neck now uses the stand/velocity
+design restricted to the pitch joints: a tight per-joint Gaussian on
+neck_pitch/head_pitch plus a DC EMA droop penalty (ramped from iter 1000).
+head_yaw/head_roll are left unscored so the head may still swing with the
+dance.
 """
 
 from copy import deepcopy
@@ -135,10 +143,20 @@ def make_microduck_sidekick_reference_env_cfg(
                 "robot", joint_names=(r"^(left|right)_(hip_roll|hip_pitch|knee|ankle)$",)
             )},
         ),
-        pose_stand_neck=RewardTermCfg(
-            func=mdp.sidekick_reference_home_pose, weight=0.3,
-            params={"std": 0.3, "stand_height": STAND_Z, "asset_cfg": SceneEntityCfg(
-                "robot", joint_names=(r"^(neck_pitch|head_pitch|head_yaw|head_roll)$",)
+        head_pitch_hold=RewardTermCfg(
+            func=mdp.sidekick_reference_head_pitch, weight=1.5,
+            params={"std": 0.25, "stand_height": STAND_Z, "asset_cfg": SceneEntityCfg(
+                "robot", joint_names=(r"^(neck_pitch|head_pitch)$",)
+            )},
+        ),
+        # DC droop penalty (stand/velocity head_pose_bias recipe): the
+        # instantaneous Gaussian above still lets a few degrees of sustained
+        # gravity sag go cheap, and 38% of the mass sits on that neck. Ramped
+        # in only after the foot skill starts consolidating.
+        head_pitch_bias=RewardTermCfg(
+            func=mdp.sidekick_reference_head_pitch_bias, weight=0.0,
+            params={"tau_s": 1.0, "stand_height": STAND_Z, "asset_cfg": SceneEntityCfg(
+                "robot", joint_names=(r"^(neck_pitch|head_pitch)$",)
             )},
         ),
         dance_hop=RewardTermCfg(func=mdp.sidekick_reference_hop_cost, weight=-2.0),
@@ -164,6 +182,15 @@ def make_microduck_sidekick_reference_env_cfg(
                 {"step": 1000 * NUM_STEPS_PER_ENV, "weight": -0.1},
                 {"step": 2000 * NUM_STEPS_PER_ENV, "weight": -0.3},
                 {"step": 3000 * NUM_STEPS_PER_ENV, "weight": -0.5},
+            ]},
+        ),
+        # Head DC-droop tax: OFF during foot-skill discovery, full by 2000.
+        "head_pitch_bias_weight": CurriculumTermCfg(
+            func=mdp.reward_weight,
+            params={"reward_name": "head_pitch_bias", "weight_stages": [
+                {"step": 0, "weight": 0.0},
+                {"step": 1000 * NUM_STEPS_PER_ENV, "weight": 1.0},
+                {"step": 2000 * NUM_STEPS_PER_ENV, "weight": 2.0},
             ]},
         ),
     }

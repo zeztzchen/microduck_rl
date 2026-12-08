@@ -7876,6 +7876,50 @@ def sidekick_reference_stay_put(env, std: float = 0.08, stand_height: float | No
     return score if stand_height is None else score * sidekick_dance_balance(env, stand_height)
 
 
+def sidekick_reference_head_pitch(
+    env, asset_cfg: SceneEntityCfg, std: float = 0.18, stand_height: float | None = None,
+) -> torch.Tensor:
+    """Hold the head upright: HOME-tracking on neck_pitch/head_pitch only.
+
+    The head is ~38% of the robot's mass, so gravity sags the neck forward.
+    The original 4-joint HOME Gaussian (std 0.3, weight 0.3) was far too flat
+    to stop it — a 30° droop still scored exp(-(0.52/0.3)²) ≈ 0.05 and cost
+    only 0.3/step — and the trained dance ran with the whole head pitched
+    down. This is the stand/velocity ``head_pose_tracking`` design restricted
+    to the pitch joints: a per-joint Gaussian on the observed encoder view
+    (through backlash, matching the obs). ``head_yaw`` / ``head_roll`` are
+    deliberately NOT scored so the head can still swing side to side with
+    the dance.
+    """
+    error = joint_pos_rel_backlash(env, biased=True, asset_cfg=asset_cfg)
+    score = torch.exp(-(error / std).square()).mean(dim=-1)
+    return score if stand_height is None else score * sidekick_dance_balance(env, stand_height)
+
+
+def sidekick_reference_head_pitch_bias(
+    env, asset_cfg: SceneEntityCfg, tau_s: float = 1.0, stand_height: float | None = None,
+) -> torch.Tensor:
+    """L1 on the time-averaged (DC) head pitch error: -mean(|EMA(err)|).
+
+    Same rationale as ``head_pose_bias_penalty`` in the stand/velocity envs:
+    the instantaneous Gaussian still makes a few degrees of sustained sag
+    nearly free (10° costs only ~0.01/step at std 0.18) and it taxes the
+    unavoidable head motion during a kick. The DC term prices only the part
+    the policy can cancel by holding the neck up; oscillation averages out.
+    Measured through backlash like the instantaneous term, and gated by the
+    dance balance score so a stumble never charges the EMA.
+    """
+    error = joint_pos_rel_backlash(env, biased=True, asset_cfg=asset_cfg)
+    if not hasattr(env, "_dance_head_pitch_ema"):
+        env._dance_head_pitch_ema = torch.zeros_like(error)
+    # Freshly reset envs: drop the previous episode's accumulated droop.
+    env._dance_head_pitch_ema[env.episode_length_buf <= 1] = 0.0
+    alpha = min(1.0, float(env.step_dt) / max(tau_s, 1e-6))
+    env._dance_head_pitch_ema = (1.0 - alpha) * env._dance_head_pitch_ema + alpha * error
+    out = -env._dance_head_pitch_ema.abs().mean(dim=-1)
+    return out if stand_height is None else out * sidekick_dance_balance(env, stand_height)
+
+
 def sidekick_reference_targets(command: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     """[left, right] lift/extension envelopes, from the actor's visible clock.
 
