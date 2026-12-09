@@ -26,6 +26,8 @@ nohup.out
 !policies/sidekick_reference_v2/model_3000/policy.onnx
 !policies/sidekick_reference_v2/model_6000/policy.onnx
 !policies/sidekick_reference_v2_hd1910_feetech/model_5000/policy.onnx
+!policies/sidekick_reference_v3_hd1910_feetech/model_3500/policy.onnx
+!policies/sidekick_reference_v4_hd1910_feetech/model_7999/policy.onnx
 beyondmimic_motions/
 artifacts/
 *.npz
