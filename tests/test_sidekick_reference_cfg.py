@@ -20,7 +20,6 @@ from mjlab_microduck.tasks.microduck_sidekick_reference_env_cfg import (
     FOOT_REST_HEIGHT_M, STAND_Z,
     MicroduckSideKickReferenceRlCfg, make_microduck_sidekick_reference_env_cfg,
 )
-from mjlab_microduck.tasks.microduck_sidekick_dance_env_cfg import make_microduck_sidekick_dance_env_cfg
 
 ROOT = Path(__file__).resolve().parents[1]
 TASK = "Mjlab-SideKickReference-Flat-MicroDuck"
@@ -86,10 +85,8 @@ class ReferenceCfgTests(unittest.TestCase):
         self.assertEqual(MicroduckSideKickReferenceRlCfg.experiment_name, "sidekick_reference_v2")
         self.assertEqual(len(REFERENCE_COMMIT), 40)
 
-    def test_observation_safeguards_and_old_task_unchanged(self):
-        before = deepcopy(make_microduck_sidekick_dance_env_cfg())
+    def test_observation_safeguards(self):
         cfg = make_microduck_sidekick_reference_env_cfg()
-        after = make_microduck_sidekick_dance_env_cfg()
         self.assertEqual(list(cfg.observations["actor"].terms), [
             "base_ang_vel", "projected_gravity", "joint_pos", "joint_vel", "actions",
             "command", "head_command", "body_command",
@@ -101,9 +98,6 @@ class ReferenceCfgTests(unittest.TestCase):
         self.assertTrue(cfg.observations["actor"].terms["joint_pos"].params["biased"])
         for key in ("foot_height", "foot_air_time", "foot_contact_forces"):
             self.assertTrue(cfg.observations["critic"].terms[key].func.__name__.endswith("_safe"))
-        self.assertEqual(before.rewards["dance_tracking"].weight, after.rewards["dance_tracking"].weight)
-        self.assertEqual(before.rewards["action_rate_l2"].weight, after.rewards["action_rate_l2"].weight)
-        self.assertNotIn("push_robot", after.events)
         play = make_microduck_sidekick_reference_env_cfg(play=True)
         self.assertEqual(play.commands["twist"].idle_probability, 0)
         self.assertNotIn("push_robot", play.events)

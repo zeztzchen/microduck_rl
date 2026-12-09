@@ -24,11 +24,9 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-TASK = "Mjlab-SideKickDance-Flat-MicroDuck"
-EXPERIMENT = "sidekick_dance"
+TASK = "Mjlab-SideKickV4-Flat-Backlash-MicroDuck-HD1910-Feetech"
 REFERENCE_TASK = "Mjlab-SideKickReference-Flat-MicroDuck"
 TASK_SETTINGS = {
-    TASK: (EXPERIMENT, 4000),
     REFERENCE_TASK: ("sidekick_reference_v2", 8000),
     "Mjlab-SideKickReference-Flat-MicroDuck-HD1910-Feetech": ("sidekick_reference_v2_hd1910_feetech", 8000),
     "Mjlab-SideKickReference-Flat-Backlash-MicroDuck-HD1910-Feetech": ("sidekick_reference_v2_hd1910_feetech", 8000),
@@ -156,7 +154,7 @@ def run(cmd, log_file, child_env):
         raise RuntimeError(f"Command exited {code}; see {log_file}")
 
 
-def checkpoint_for_tag(tag, experiment=EXPERIMENT):
+def checkpoint_for_tag(tag, experiment):
     runs = list((ROOT / "logs" / "rsl_rl" / experiment).glob(f"*_{tag}"))
     if len(runs) != 1:
         raise RuntimeError(f"Expected one run for {tag}, found {runs}")
@@ -250,7 +248,6 @@ def main(argv=None):
         "src/mjlab_microduck/tasks/mdp.py",
         "src/mjlab_microduck/tasks/__init__.py",
         "src/mjlab_microduck/tasks/microduck_velocity_env_cfg.py",
-        "src/mjlab_microduck/tasks/microduck_sidekick_dance_env_cfg.py",
         "src/mjlab_microduck/tasks/microduck_sidekick_reference_env_cfg.py",
     ):
         destination = snapshot / relative
