@@ -1,0 +1,113 @@
+{
+  "task": "Mjlab-Basketball-MicroDuck",
+  "robot": "Feetech HD-1910 (sts3215) BAM M6, kp_fw=5, all-collisions backlash model",
+  "recipe_version": "basketball_blind_lstm_hd1910",
+  "checkpoint": "model_9875.pt",
+  "checkpoint_iteration": 9875,
+  "checkpoint_sha256": "fef73f5c3c18033313a85ee2700067ed8dd3e39cb76e22e298ae63ebbdecd639",
+  "checkpoint_bytes": 9965493,
+  "checkpoint_saved_at": "2026-12-09T17:25:58+08:00",
+  "checkpoint_location": "/nfs/ofs-llm-ssd/user/zikunchen/workspace/microduck_basketball/logs/rsl_rl/basketball/2026-12-09_13-50-38_basketball_hd1910_origcont_4x/model_9875.pt (training output, not committed)",
+  "training_run": "2026-12-09_13-50-38_basketball_hd1910_origcont_4x",
+  "training_note": "Resumed from the original 6000-iteration checkpoint with the original recipe, 4096 envs/GPU x 4 (16384 total), 4000 extra iterations; completed at 9998.",
+  "onnx": "policy.onnx",
+  "onnx_bytes": 2500677,
+  "onnx_sha256": "485da190b17008a4012b8150ec790d0d7a11c8d9e2543f4c7b2e9db04663aa08",
+  "validated_at": "2026-12-09T17:57:42+08:00",
+  "input": {
+    "obs": [
+      1,
+      61
+    ],
+    "h_in": [
+      1,
+      1,
+      256
+    ],
+    "c_in": [
+      1,
+      1,
+      256
+    ]
+  },
+  "output": {
+    "actions": [
+      1,
+      14
+    ],
+    "h_out": [
+      1,
+      1,
+      256
+    ],
+    "c_out": [
+      1,
+      1,
+      256
+    ]
+  },
+  "observation_normalizer_baked_in": true,
+  "finite_outputs": {
+    "dance_phases": 8,
+    "idle": true
+  },
+  "recurrent": {
+    "type": "lstm",
+    "layers": 1,
+    "hidden_size": 256,
+    "reset": "zero on activation, policy switches and recovery/reset boundaries; carry during command changes"
+  },
+  "model_api": 2,
+  "evaluation": {
+    "protocol": "free ball, 1024 envs, 60 s, seed 101, command scale 2 (twist +-0.30 m/s fwd, +-0.20 m/s lat, +-1.0 rad/s yaw), push interval from cfg",
+    "survival": {
+      "10": 0.96,
+      "20": 0.9209,
+      "30": 0.8721,
+      "60": 0.7725
+    },
+    "survival_fraction_60s": 0.7725,
+    "first_termination_counts": {
+      "time_out": 0,
+      "out_of_terrain_bounds": 0,
+      "nan_state": 0,
+      "fell": 233
+    },
+    "alive_time_weighted_metrics": {
+      "forward_mae_mps": 0.15757,
+      "lateral_mae_mps": 0.12242,
+      "yaw_mae_radps": 1.60823,
+      "tilt_rad": 0.07356,
+      "offset_m": 0.00849,
+      "root_above_ball_m": 0.23388,
+      "ball_speed_mps": 0.13882,
+      "action_delta_rms": 0.13823
+    },
+    "file": "evaluation.json"
+  },
+  "deployment": {
+    "control_hz": 50,
+    "physics_timestep_s": 0.005,
+    "decimation": 4,
+    "observation_dtype": "float32",
+    "obs_layout": "gyro(3), projected_gravity(3), joint_pos(14), joint_vel(14), prev_action(14), twist_command(3), head_zero(4), body_zero(6)",
+    "twist_command": "[forward m/s, lateral m/s, yaw rad/s] in obs[48:51]; [0,0,0] = balance in place",
+    "action": "14 HOME-relative joint position offsets, scale=1.0, BAM, no extra low-pass filter",
+    "scene": "src/mjlab_microduck/robot/microduck/scene_backlash.xml",
+    "bam": {
+      "motor": "hd1910",
+      "model": "m6",
+      "kp_fw": 5.0,
+      "vin": 7.4,
+      "vin_drop_gain": 0.06,
+      "vin_min": 6.0,
+      "max_current": null,
+      "json": "src/mjlab_microduck/robot/hd1910/feetech_hd1910_m6.json"
+    },
+    "start": "robot standing on the ball apex; policy does not climb onto the ball or recover from the floor",
+    "ball": "free-rolling size-7 basketball (0.24 m, 0.62 kg)",
+    "inference_note": "Carry h_out/c_out into h_in/c_in every 20 ms; zero the state on activation/policy switch. No ball state is in the actor input; no camera needed. Runtime needs recurrent ONNX support (model_api 2)."
+  },
+  "export_code_commit": "8145ad4a1034c5bc44efcf129f2df98cb50bc845",
+  "source_repository": "https://github.com/Vottivott/microduck-playground (commit aa5bd7909873a807fb9f4045f491519c443142e7) + Feetech HD-1910 patches in this repo"
+}
