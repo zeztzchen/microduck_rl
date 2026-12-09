@@ -33,7 +33,6 @@ src/mjlab_microduck/robot/microduck.bak/*
 src/mjlab_microduck/robot/microduck_test/*
 data/
 *.pt
-!policies/sidekick_reference_v4_hd1910_feetech/model_1000/policy.onnx
 !policies/sidekick_reference_v4_hd1910_feetech/model_2000/policy.onnx
 !policies/sidekick_reference_v4_hd1910_feetech/model_3000/policy.onnx
 
