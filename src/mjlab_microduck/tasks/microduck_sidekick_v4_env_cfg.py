@@ -89,3 +89,7 @@ MicroduckSideKickV4RlCfg.run_name = EXPERIMENT_NAME
 MicroduckSideKickV4HD1910FeetechRlCfg = deepcopy(MicroduckSideKickV4RlCfg)
 MicroduckSideKickV4HD1910FeetechRlCfg.experiment_name = f"{EXPERIMENT_NAME}_hd1910_feetech"
 MicroduckSideKickV4HD1910FeetechRlCfg.run_name = f"{EXPERIMENT_NAME}_hd1910_feetech"
+
+MicroduckSideKickV4HD1910LuwuRlCfg = deepcopy(MicroduckSideKickV4RlCfg)
+MicroduckSideKickV4HD1910LuwuRlCfg.experiment_name = f"{EXPERIMENT_NAME}_hd1910_luwu"
+MicroduckSideKickV4HD1910LuwuRlCfg.run_name = f"{EXPERIMENT_NAME}_hd1910_luwu"
