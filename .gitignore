@@ -38,6 +38,9 @@ src/mjlab_microduck/robot/microduck_test/*
 data/
 *.pt
 !policies/sidekick_reference_v2/model_6000/model_6000.pt
+!policies/sidekick_reference_v4_hd1910_feetech/model_1000/policy.onnx
+!policies/sidekick_reference_v4_hd1910_feetech/model_2000/policy.onnx
+!policies/sidekick_reference_v4_hd1910_feetech/model_4000/policy.onnx
 
 claude_experiments/
 
