@@ -1,0 +1,138 @@
+{
+  "task": "Mjlab-SideKickV4-Flat-Backlash-MicroDuck-HD1910-Luwu",
+  "recipe_version": "lifted_sidekick_v2",
+  "recipe_change": "v4 phase-driven head yaw: target 0.65*sin(theta/2) from the dance clock (half frequency, one full +/-37 deg sway per 2.4 s, w 1.0), light head_roll HOME Gaussian (std 0.25, w 0.2), v2 pitch hold + DC bias",
+  "robot_model": "robot_groundcontact_backlash.xml (14 servos + 14 passive backlash hinges), LuwuDynamics HD-1910 M6 (luwu_1910_m6.json), kp_fw=5",
+  "role": "best by 8 s foot-lift metrics",
+  "checkpoint": "model_2500.pt",
+  "checkpoint_iteration": 2500,
+  "checkpoint_sha256": "c818044257d1670c1bdd9719dd92aecc3ce26c980316ef77c598ced64f898c89",
+  "checkpoint_bytes": 4843445,
+  "checkpoint_saved_at": "2026-12-09T22:09:37+08:00",
+  "checkpoint_location": "/nfs/ofs-llm-ssd/user/zikunchen/workspace/microduck_rl/logs/rsl_rl/sidekick_reference_v4_hd1910_luwu/2026-12-09_20-27-33_sidekick_reference_v4_hd1910_luwu_20261209_202115_bf0eaf/model_2500.pt (training output, not committed)",
+  "training_run": "2026-12-09_20-27-33_sidekick_reference_v4_hd1910_luwu_20261209_202115_bf0eaf",
+  "onnx": "policy.onnx",
+  "onnx_bytes": 793894,
+  "onnx_sha256": "2e531d61ef1d1e17471fe7b1d41dd883d1c8e35d47486d00422867ee30596775",
+  "validated_at": "2026-12-10T15:23:49+08:00",
+  "input": {
+    "name": "obs",
+    "shape": [
+      1,
+      61
+    ]
+  },
+  "output": {
+    "name": "actions",
+    "shape": [
+      1,
+      14
+    ]
+  },
+  "observation_normalizer_baked_in": true,
+  "finite_outputs": {
+    "dance_phases": 8,
+    "idle": true
+  },
+  "evaluation": {
+    "protocol": "CPU MuJoCo, Luwu BAM, backlash scene, 8 s x 3 trials, seed 42, no DR",
+    "trials": [
+      {
+        "fell": false,
+        "drift_xy_max_m": 0.0768,
+        "left_clearance_mm": 3.83,
+        "right_clearance_mm": 5.04,
+        "left_air": 0.6607142857142857,
+        "right_air": 0.6363636363636364,
+        "support_contact_L_R": [
+          0.8214285714285714,
+          1.0
+        ]
+      },
+      {
+        "fell": false,
+        "drift_xy_max_m": 0.0763,
+        "left_clearance_mm": 3.55,
+        "right_clearance_mm": 5.0,
+        "left_air": 0.6666666666666666,
+        "right_air": 0.6428571428571429,
+        "support_contact_L_R": [
+          0.8181818181818182,
+          1.0
+        ]
+      },
+      {
+        "fell": false,
+        "drift_xy_max_m": 0.0738,
+        "left_clearance_mm": 3.63,
+        "right_clearance_mm": 5.36,
+        "left_air": 0.6607142857142857,
+        "right_air": 0.6818181818181818,
+        "support_contact_L_R": [
+          0.8214285714285714,
+          1.0
+        ]
+      }
+    ],
+    "file": "evaluation.json"
+  },
+  "deployment": {
+    "control_hz": 50,
+    "period_s": 1.2,
+    "obs_3_6": "projected gravity",
+    "obs_48_51": "[cos(2*pi*t/1.2), sin(2*pi*t/1.2), 0]",
+    "obs_51_61": "zeros for head/body commands",
+    "action": "14 HOME-relative joint position offsets, scale=1.0, BAM, no extra low-pass filter",
+    "scene": "src/mjlab_microduck/robot/microduck/scene_backlash.xml",
+    "physics_timestep_s": 0.005,
+    "decimation": 4,
+    "observation_dtype": "float32",
+    "joint_order": [
+      "left_hip_yaw",
+      "left_hip_roll",
+      "left_hip_pitch",
+      "left_knee",
+      "left_ankle",
+      "neck_pitch",
+      "head_pitch",
+      "head_yaw",
+      "head_roll",
+      "right_hip_yaw",
+      "right_hip_roll",
+      "right_hip_pitch",
+      "right_knee",
+      "right_ankle"
+    ],
+    "home_rad": [
+      0.0,
+      -0.0873,
+      -0.4579,
+      -0.0049,
+      0.453,
+      0.3491,
+      0.3491,
+      0.0,
+      0.0,
+      0.0,
+      0.0873,
+      0.4579,
+      0.0049,
+      -0.453
+    ],
+    "action_scale": 1.0,
+    "bam": {
+      "motor": "hd1910",
+      "model": "m6",
+      "kp_fw": 5.0,
+      "vin": 7.4,
+      "vin_drop_gain": 0.06,
+      "vin_min": 6.0,
+      "max_current": null,
+      "json": "src/mjlab_microduck/robot/hd1910/luwu_1910_m6.json"
+    },
+    "metadata_validation_note": "Pass --ignore-dance-metadata when running scripts/infer_policy.py with --bam-preset hd1910-luwu.",
+    "inference_note": "scripts/infer_policy.py --dance policy.onnx --new-cmd-obs --bam-preset hd1910-luwu --scene src/mjlab_microduck/robot/microduck/scene_backlash.xml --delay 1 --ignore-dance-metadata"
+  },
+  "export_code_commit": "0a3fe4c49fa27523140184d1d89ec9ae9f9c7ef8",
+  "source_repository": "https://github.com/Vottivott/microduck-playground (commit aa5bd7909873a807fb9f4045f491519c443142e7) + Luwu HD-1910 patches in this repo"
+}

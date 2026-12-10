@@ -39,6 +39,9 @@ data/
 !policies/basketball_hd1910_feetech/model_9375/policy.onnx
 !policies/basketball_balance_hd1910_feetech/model_3999/policy.onnx
 !policies/basketball_balance_hd1910_feetech/model_3750/policy.onnx
+!policies/basketball_balance_hd1910_feetech/model_8000/policy.onnx
+!policies/sidekick_reference_v4_hd1910_luwu/model_2999/policy.onnx
+!policies/sidekick_reference_v4_hd1910_luwu/model_2500/policy.onnx
 
 claude_experiments/
 
