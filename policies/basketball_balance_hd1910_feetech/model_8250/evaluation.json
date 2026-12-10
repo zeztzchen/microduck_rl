@@ -1,0 +1,456 @@
+{
+  "checkpoint": "/nfs/ofs-llm-ssd/user/zikunchen/workspace/microduck_basketball/logs/rsl_rl/basketball_balance/2026-12-10_11-32-01_bb_balance_v2_cont10k_6s/model_8250.pt",
+  "sha256": "53b0daf9962ae7e202c174b30d45cc153127cddd1c8cc0ddd632fb2d1d5129d1",
+  "seed": 101,
+  "reset_seed": 10101,
+  "blind": true,
+  "command_scale": 0.0,
+  "num_envs": 1024,
+  "horizon_s": 60.0,
+  "survival": {
+    "10": {
+      "survived": 1021,
+      "fraction": 0.9970703125
+    },
+    "20": {
+      "survived": 1020,
+      "fraction": 0.99609375
+    },
+    "30": {
+      "survived": 1018,
+      "fraction": 0.994140625
+    },
+    "60": {
+      "survived": 1008,
+      "fraction": 0.984375
+    }
+  },
+  "push_velocity_range": {
+    "x": [
+      -0.09,
+      0.09
+    ],
+    "y": [
+      -0.09,
+      0.09
+    ]
+  },
+  "push_interval_s": [
+    0.5,
+    1.0
+  ],
+  "survival_fraction": 0.984375,
+  "fell_only_survival_fraction": 0.984375,
+  "first_termination_counts": {
+    "time_out": 0,
+    "out_of_terrain_bounds": 0,
+    "nan_state": 0,
+    "fell": 16
+  },
+  "alive_time_weighted_metrics": {
+    "forward_mae_mps": 0.08486505597829819,
+    "lateral_mae_mps": 0.09740937501192093,
+    "yaw_mae_radps": 1.5488961935043335,
+    "tilt_rad": 0.04195341467857361,
+    "offset_m": 0.007636624854058027,
+    "root_above_ball_m": 0.23331224918365479,
+    "ball_speed_mps": 0.12755846977233887,
+    "action_delta_rms": 0.1799609363079071
+  },
+  "per_environment_mean_metrics": {
+    "forward_mae_mps": 0.08484472334384918,
+    "lateral_mae_mps": 0.097736656665802,
+    "yaw_mae_radps": 1.5487656593322754,
+    "tilt_rad": 0.0420488603413105,
+    "offset_m": 0.0076625533401966095,
+    "root_above_ball_m": 0.23330649733543396,
+    "ball_speed_mps": 0.12785211205482483,
+    "action_delta_rms": 0.1802459955215454
+  },
+  "failures": [
+    {
+      "env": 61,
+      "time_s": 28.34,
+      "command": [
+        0.30000001192092896,
+        0.0,
+        0.0
+      ],
+      "actual_twist": [
+        0.21802756190299988,
+        0.6939240097999573,
+        2.8804738521575928
+      ],
+      "tilt_rad": 0.5918133854866028,
+      "offset_m": 0.13390949368476868,
+      "root_above_ball_m": 0.16217434406280518,
+      "ball_speed_mps": 0.38510245084762573,
+      "action_delta_rms": 0.06753385066986084,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 70,
+      "time_s": 37.22,
+      "command": [
+        0.30000001192092896,
+        0.0,
+        0.0
+      ],
+      "actual_twist": [
+        -0.00523829460144043,
+        -1.1460678577423096,
+        0.14579804241657257
+      ],
+      "tilt_rad": 0.31188908219337463,
+      "offset_m": 0.15503273904323578,
+      "root_above_ball_m": 0.16362641751766205,
+      "ball_speed_mps": 0.4950704574584961,
+      "action_delta_rms": 0.08021356910467148,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 162,
+      "time_s": 39.84,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        -0.4483494758605957,
+        -0.9388775825500488,
+        1.2481129169464111
+      ],
+      "tilt_rad": 0.06487472355365753,
+      "offset_m": 0.13551530241966248,
+      "root_above_ball_m": 0.1670110523700714,
+      "ball_speed_mps": 0.6497758030891418,
+      "action_delta_rms": 0.053367577493190765,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 198,
+      "time_s": 3.02,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        -0.15228985249996185,
+        -1.1504034996032715,
+        1.4383314847946167
+      ],
+      "tilt_rad": 0.11129073798656464,
+      "offset_m": 0.14107553660869598,
+      "root_above_ball_m": 0.16966058313846588,
+      "ball_speed_mps": 0.568487823009491,
+      "action_delta_rms": 0.029316015541553497,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 224,
+      "time_s": 56.7,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        0.01759946346282959,
+        -1.1514084339141846,
+        2.8453354835510254
+      ],
+      "tilt_rad": 0.15489643812179565,
+      "offset_m": 0.13927002251148224,
+      "root_above_ball_m": 0.16846026480197906,
+      "ball_speed_mps": 0.639371931552887,
+      "action_delta_rms": 0.08795148879289627,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 244,
+      "time_s": 31.46,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        -0.4399121403694153,
+        -0.7884456515312195,
+        0.29547780752182007
+      ],
+      "tilt_rad": 0.2063479721546173,
+      "offset_m": 0.12573042511940002,
+      "root_above_ball_m": 0.16318923234939575,
+      "ball_speed_mps": 0.6980772614479065,
+      "action_delta_rms": 0.05419987440109253,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 329,
+      "time_s": 18.5,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        -0.2941368520259857,
+        -1.0416574478149414,
+        4.943355560302734
+      ],
+      "tilt_rad": 0.19595304131507874,
+      "offset_m": 0.1426287740468979,
+      "root_above_ball_m": 0.15864750742912292,
+      "ball_speed_mps": 0.6195992231369019,
+      "action_delta_rms": 0.06841863691806793,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 434,
+      "time_s": 9.68,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        -1.2127883434295654,
+        -0.8114672303199768,
+        1.6770786046981812
+      ],
+      "tilt_rad": 0.31024491786956787,
+      "offset_m": 0.1436002552509308,
+      "root_above_ball_m": 0.16166538000106812,
+      "ball_speed_mps": 0.6472717523574829,
+      "action_delta_rms": 0.1993718147277832,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 502,
+      "time_s": 23.94,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        0.7119808793067932,
+        -1.079856276512146,
+        1.9312759637832642
+      ],
+      "tilt_rad": 0.2615637481212616,
+      "offset_m": 0.1590322107076645,
+      "root_above_ball_m": 0.16155675053596497,
+      "ball_speed_mps": 0.5434802770614624,
+      "action_delta_rms": 0.024827877059578896,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 612,
+      "time_s": 34.96,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        -0.2530256509780884,
+        -1.1721768379211426,
+        0.9214947819709778
+      ],
+      "tilt_rad": 0.10875292867422104,
+      "offset_m": 0.13291233777999878,
+      "root_above_ball_m": 0.1652999222278595,
+      "ball_speed_mps": 0.7433037757873535,
+      "action_delta_rms": 0.04174170270562172,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 668,
+      "time_s": 57.88,
+      "command": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "actual_twist": [
+        -0.223596453666687,
+        -1.2613204717636108,
+        4.117871284484863
+      ],
+      "tilt_rad": 0.3478136360645294,
+      "offset_m": 0.16677039861679077,
+      "root_above_ball_m": 0.1634388417005539,
+      "ball_speed_mps": 0.48588457703590393,
+      "action_delta_rms": 0.1031971350312233,
+      "causes": {
+        "low_height": true,
+        "offset": true,
+        "tilt": false
+      }
+    },
+    {
+      "env": 691,
+      "time_s": 3.7600000000000002,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        0.01406116969883442,
+        0.2051575928926468,
+        -0.2673013210296631
+      ],
+      "tilt_rad": 1.038054347038269,
+      "offset_m": 0.03048301674425602,
+      "root_above_ball_m": 0.21959123015403748,
+      "ball_speed_mps": 0.4506169259548187,
+      "action_delta_rms": 0.10390593856573105,
+      "causes": {
+        "low_height": false,
+        "offset": false,
+        "tilt": true
+      }
+    },
+    {
+      "env": 927,
+      "time_s": 59.72,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        -0.005116492509841919,
+        -1.059403896331787,
+        1.2036213874816895
+      ],
+      "tilt_rad": 0.44617125391960144,
+      "offset_m": 0.13044945895671844,
+      "root_above_ball_m": 0.15651680529117584,
+      "ball_speed_mps": 0.6405606865882874,
+      "action_delta_rms": 0.030972225591540337,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    },
+    {
+      "env": 933,
+      "time_s": 45.0,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        0.37659752368927,
+        -1.2321431636810303,
+        3.799431324005127
+      ],
+      "tilt_rad": 0.6052369475364685,
+      "offset_m": 0.171470046043396,
+      "root_above_ball_m": 0.1608877331018448,
+      "ball_speed_mps": 0.3443622589111328,
+      "action_delta_rms": 0.11911662667989731,
+      "causes": {
+        "low_height": true,
+        "offset": true,
+        "tilt": false
+      }
+    },
+    {
+      "env": 964,
+      "time_s": 31.98,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        -0.2156171202659607,
+        -1.0759806632995605,
+        -1.0935348272323608
+      ],
+      "tilt_rad": 0.21096082031726837,
+      "offset_m": 0.1606764942407608,
+      "root_above_ball_m": 0.16184642910957336,
+      "ball_speed_mps": 0.5346157550811768,
+      "action_delta_rms": 0.05917728319764137,
+      "causes": {
+        "low_height": true,
+        "offset": true,
+        "tilt": false
+      }
+    },
+    {
+      "env": 990,
+      "time_s": 40.38,
+      "command": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "actual_twist": [
+        -0.3589438199996948,
+        -1.0459377765655518,
+        2.580766201019287
+      ],
+      "tilt_rad": 0.17820030450820923,
+      "offset_m": 0.14707067608833313,
+      "root_above_ball_m": 0.1596108227968216,
+      "ball_speed_mps": 0.53531414270401,
+      "action_delta_rms": 0.04551433026790619,
+      "causes": {
+        "low_height": true,
+        "offset": false,
+        "tilt": false
+      }
+    }
+  ]
+}
